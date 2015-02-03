@@ -2,11 +2,11 @@ import os
 import datetime
 import subprocess
 
-repo_path = "."
-start_date = datetime.date(2015, 1, 1)
+YEAR = 2015
+LEFT_MARGIN = 5
+TOP_MARGIN = 0
 
-# 7x52 basit bir kalp şekli örneği
-pixel_art = [
+ART = [
     "00100100",
     "01111110",
     "11111111",
@@ -16,27 +16,48 @@ pixel_art = [
     "00011000",
 ]
 
-os.chdir(repo_path)
+os.chdir(".")
 
-day_offset = 0
+# 1️⃣ Sunday anchor hesapla
+jan1 = datetime.date(YEAR, 1, 1)
+start_date = jan1 - datetime.timedelta(days=(jan1.weekday() + 1) % 7)
 
-for week in range(52):
-    for day in range(7):
-        if week < len(pixel_art[0]) and day < len(pixel_art):
-            if pixel_art[day][week % len(pixel_art[0])] == "1":
-                commit_date = start_date + datetime.timedelta(days=day_offset)
+# 2️⃣ 7x53 boş grid oluştur
+grid = [[0 for _ in range(53)] for _ in range(7)]
 
-                date_str = commit_date.strftime("%Y-%m-%dT12:00:00")
+# 3️⃣ Art'ı grid'e yerleştir
+for r in range(len(ART)):
+    for c in range(len(ART[0])):
+        if ART[r][c] == "1":
+            gr = r + TOP_MARGIN
+            gc = c + LEFT_MARGIN
 
-                with open("pixel.txt", "a") as f:
-                    f.write(str(commit_date) + "\n")
+            if 0 <= gr < 7 and 0 <= gc < 53:
+                grid[gr][gc] = 1
 
-                subprocess.run(["git", "add", "."])
+# 4️⃣ Gün gün iterate et
+for col in range(53):
+    for row in range(7):
 
-                env = os.environ.copy()
-                env["GIT_AUTHOR_DATE"] = date_str
-                env["GIT_COMMITTER_DATE"] = date_str
+        current_date = start_date + datetime.timedelta(days=col * 7 + row)
 
-                subprocess.run(["git", "commit", "-m", f"pixel {commit_date}"], env=env)
+        if current_date.year == YEAR and grid[row][col] == 1:
 
-        day_offset += 1
+            date_str = current_date.strftime("%Y-%m-%dT12:00:00")
+
+            with open("pixel.txt", "a") as f:
+                f.write(str(current_date) + "\n")
+
+            subprocess.run(["git", "add", "."], check=True)
+
+            env = os.environ.copy()
+            env["GIT_AUTHOR_DATE"] = date_str
+            env["GIT_COMMITTER_DATE"] = date_str
+
+            subprocess.run(
+                ["git", "commit", "-m", f"pixel {current_date}"],
+                env=env,
+                check=True
+            )
+
+print("Commitler oluşturuldu.")
